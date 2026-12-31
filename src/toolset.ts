@@ -381,6 +381,11 @@ function buildModelTools<Ctx>(
           if (typeof input.id !== 'string' && typeof input.id !== 'number') throw new AgentToolError('id is required');
           const scope = await getScope(ctx);
           const set = checkWrite(input.set, scope);
+          for (const [key, value] of Object.entries(set)) {
+            if (clearsData(value)) {
+              throw new AgentToolError(`"${key}" cannot contain null, an empty list or an empty object; this tool never clears or deletes data`);
+            }
+          }
           const projection = buildProjection(undefined, rules);
           const doc = await model
             .findOneAndUpdate(withScope(scope, { _id: input.id }), { $set: set }, {
@@ -396,6 +401,17 @@ function buildModelTools<Ctx>(
   }
 
   return out;
+}
+
+/** True when a value is, or contains, null, an empty list or an empty object, which would wipe what is stored. */
+function clearsData(value: unknown): boolean {
+  if (value === null || value === undefined) return true;
+  if (Array.isArray(value)) return value.length === 0 || value.some(clearsData);
+  if (typeof value !== 'object') return false;
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return false; // Date, ObjectId and similar
+  const values = Object.values(value);
+  return values.length === 0 || values.some(clearsData);
 }
 
 function containsOperator(value: unknown): boolean {

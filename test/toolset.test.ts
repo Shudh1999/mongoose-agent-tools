@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Schema } from 'mongoose';
 import { createAgentTools, toAnthropicTools, toJsonSchema, toOpenAITools, type AuditEvent } from '../src/index.js';
 import { fakeModel } from './helpers/fake-model.js';
 import { orderModel, orderSchema, seedOrders } from './helpers/fixtures.js';
@@ -325,5 +326,37 @@ describe('audit', () => {
     const { toolset } = setup({}, audit);
     await toolset.call('order_count', { filter: { status: 'paid' } }, A);
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ tool: 'order_count', ok: true, resultCount: 2, context: A }));
+  });
+});
+
+describe('updates that would clear stored data', () => {
+  const schema = new Schema({ name: String, tags: [String], address: { city: String, zip: String }, meta: Schema.Types.Mixed });
+  const start = { _id: 'p1', name: 'Asha', tags: ['a', 'b'], address: { city: 'Noida', zip: '201301' }, meta: { a: [1] } };
+  const make = () => {
+    const fake = fakeModel('Person', schema, [start]);
+    const toolset = createAgentTools({ models: [{ model: fake.model, operations: ['get', 'update'], writable: ['name', 'tags', 'address', 'meta'] }] });
+    return { ...fake, toolset };
+  };
+
+  it.each([
+    [{ name: null }],
+    [{ tags: [] }],
+    [{ tags: ['a', null] }],
+    [{ address: {} }],
+    [{ address: { city: null } }],
+    [{ meta: { a: [] } }],
+    [{ meta: { a: [{ b: null }] } }],
+  ])('refuses %j', async (set) => {
+    const { toolset, data, calls } = make();
+    await expect(toolset.call('person_update', { id: 'p1', set }, {})).rejects.toThrow(/never clears or deletes data/);
+    expect(data).toEqual([start]);
+    expect(calls).not.toContain('findOneAndUpdate');
+  });
+
+  it('still accepts ordinary values, including Date objects', async () => {
+    const { toolset, data } = make();
+    const when = new Date('2026-12-31T00:00:00Z');
+    await toolset.call('person_update', { id: 'p1', set: { tags: ['c'], meta: { when, count: 0, ok: false } } }, {});
+    expect(data[0]).toMatchObject({ tags: ['c'], meta: { when, count: 0, ok: false } });
   });
 });

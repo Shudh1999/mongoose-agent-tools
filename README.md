@@ -178,10 +178,12 @@ Add `description` to any schema path and it shows up in the JSON Schema and the 
 | `$where`, `$function`, `$accumulator`, `$expr` | Operator allowlist |
 | `$lookup`, `$unionWith`, `$graphLookup` into other collections | Stage allowlist |
 | `$out`, `$merge`, deletes, drops, `updateMany`, upserts | No code path exists; refused before reaching MongoDB |
-| Clearing data with `null` or `$unset` | Writes refuse `null` values and any `$` key |
+| Clearing data with `null`, `[]`, `{}` or `$unset` | Updates refuse `null`, empty lists and empty objects at any depth, and any `$` key |
 | Huge results or slow regexes | `maxLimit`, `maxTimeMS`, regex length and list size limits |
 
 These rules are covered by tests, including a MongoDB integration suite that sends hostile tool inputs and checks the collection is unchanged afterwards. Found a way around them? Please report it privately: see [SECURITY.md](SECURITY.md).
+
+`order_update` can still overwrite the fields you list in `writable` with new values, such as a shorter list. Keep that list small, and leave out any field a TTL index uses, because MongoDB itself deletes documents when that date passes.
 
 Use a database user with only the permissions your app needs as well. This package is a strong layer, not a reason to skip the others.
 
