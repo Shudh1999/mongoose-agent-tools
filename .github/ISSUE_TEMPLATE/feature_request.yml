@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest an idea or an integration
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The problem first, then the API you have in mind, if any.
+    validations:
+      required: true
+  - type: textarea
+    id: safety
+    attributes:
+      label: Does it change what an agent can do?
+      description: New operators, stages or write paths need a short note on how they stay safe.
